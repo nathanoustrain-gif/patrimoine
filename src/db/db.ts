@@ -102,7 +102,25 @@ export interface Account {
   exchangeAssets?: { symbol: string; amount: number; eur: number | null }[];
   exchangeUpdated?: number; // timestamp de la dernière récupération
   exchangeError?: string; // dernier message d'erreur (si échec)
+  /** annotations par actif synchronisé (clé = symbole) : PRU, date, cible */
+  assetNotes?: Record<string, AssetNote>;
   createdAt: number;
+}
+
+/** Annotation manuelle sur un actif d'un compte exchange synchronisé. */
+export interface AssetNote {
+  avgBuyPrice?: number;
+  buyDate?: string; // ISO yyyy-mm-dd
+  targetPrice?: number;
+}
+
+/** Point d'historique de prix unitaire d'une position (un par jour). */
+export interface PositionHistory {
+  id: string; // key + ":" + YYYY-MM-DD
+  /** id de la position manuelle, ou "accountId:SYMBOLE" pour un actif synchronisé */
+  key: string;
+  date: string; // YYYY-MM-DD
+  price: number; // prix unitaire en €
 }
 
 /** Position bourse / crypto rattachée à un compte courtage/crypto */
@@ -115,6 +133,10 @@ export interface Position {
   coingeckoId?: string | null;
   quantity: number;
   avgBuyPrice?: number | null;
+  /** date d'achat (ISO yyyy-mm-dd) */
+  buyDate?: string;
+  /** prix cible visé, par unité (€) */
+  targetPrice?: number | null;
   currentPrice?: number | null;
   lastPriceUpdate?: number | null;
 }
@@ -127,6 +149,7 @@ export const db = new Dexie("PatrimoineDB") as Dexie & {
   accounts: EntityTable<Account, "id">;
   positions: EntityTable<Position, "id">;
   priceHistory: EntityTable<PriceHistory, "id">;
+  positionHistory: EntityTable<PositionHistory, "id">;
 };
 
 db.version(1).stores({
@@ -143,6 +166,10 @@ db.version(2).stores({
 
 db.version(3).stores({
   priceHistory: "id, cardId, date",
+});
+
+db.version(4).stores({
+  positionHistory: "id, key, date",
 });
 
 /** Identifiant court unique */

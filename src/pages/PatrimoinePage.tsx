@@ -3,6 +3,7 @@ import OverviewTab from "../components/patrimoine/OverviewTab";
 import ComptesTab from "../components/accounts/ComptesTab";
 import BourseTab from "../components/bourse/BourseTab";
 import { syncExchangeAccounts } from "../lib/exchanges";
+import { recordPositionsToday } from "../lib/positionhistory";
 
 type Tab = "overview" | "comptes" | "bourse";
 
@@ -17,7 +18,8 @@ export default function PatrimoinePage() {
 
   // Récupère les soldes des comptes exchange en arrière-plan à l'ouverture.
   useEffect(() => {
-    syncExchangeAccounts();
+    // …puis enregistre le point d'historique du jour avec les valeurs fraîches.
+    syncExchangeAccounts().then(() => recordPositionsToday());
   }, []);
 
   return (

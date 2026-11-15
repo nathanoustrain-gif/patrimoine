@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { db, uid, type Account, type Position } from "../../db/db";
 import { typeLabel } from "../../lib/patrimoine";
 import { searchCoins, type CoinResult } from "../../lib/market";
+import { getPositionHistory, recordPositionsToday } from "../../lib/positionhistory";
+import LineChart, { type Point } from "../charts/LineChart";
 
 type Props = {
   accounts: Account[];
@@ -16,8 +18,10 @@ export default function PositionForm({
   onDone,
   onDelete,
 }: Props) {
+  // Positions manuelles : comptes courtage, ou wallets crypto NON synchronisés
+  // (les comptes OKX synchronisés affichent leurs actifs automatiquement).
   const tradable = accounts.filter(
-    (a) => a.type === "courtage" || a.type === "crypto",
+    (a) => a.type === "courtage" || (a.type === "crypto" && !a.exchange),
   );
 
   const [confirmDel, setConfirmDel] = useState(false);
@@ -33,10 +37,20 @@ export default function PositionForm({
   const [avgBuyPrice, setAvgBuyPrice] = useState(
     initial?.avgBuyPrice != null ? String(initial.avgBuyPrice) : "",
   );
+  const [buyDate, setBuyDate] = useState(initial?.buyDate ?? "");
+  const [targetPrice, setTargetPrice] = useState(
+    initial?.targetPrice != null ? String(initial.targetPrice) : "",
+  );
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<CoinResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Historique du prix unitaire (mode édition uniquement).
+  const [history, setHistory] = useState<Point[]>([]);
+  useEffect(() => {
+    if (initial?.id) getPositionHistory(initial.id).then(setHistory);
+  }, [initial?.id]);
 
   const account = accounts.find((a) => a.id === accountId);
   const assetType = account?.type === "crypto" ? "crypto" : "stock";
@@ -73,10 +87,13 @@ export default function PositionForm({
       coingeckoId: assetType === "crypto" ? coingeckoId || null : null,
       quantity: parseFloat(quantity) || 0,
       avgBuyPrice: avgBuyPrice ? parseFloat(avgBuyPrice) : null,
+      buyDate: buyDate || undefined,
+      targetPrice: targetPrice ? parseFloat(targetPrice) : null,
       currentPrice: initial?.currentPrice ?? null,
       lastPriceUpdate: initial?.lastPriceUpdate ?? null,
     };
     await db.positions.put(pos);
+    await recordPositionsToday();
     setSaving(false);
     onDone();
   }
@@ -197,6 +214,34 @@ export default function PositionForm({
             onChange={(e) => setName(e.target.value)}
             placeholder="Ex : Apple Inc."
           />
+        </div>
+      )}
+
+      <div className="field-row">
+        <div className="field">
+          <label>Date d'achat (optionnel)</label>
+          <input
+            type="date"
+            value={buyDate}
+            onChange={(e) => setBuyDate(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label>Prix cible / unité (€, optionnel)</label>
+          <input
+            type="number"
+            step="any"
+            value={targetPrice}
+            onChange={(e) => setTargetPrice(e.target.value)}
+            placeholder="objectif de prix"
+          />
+        </div>
+      </div>
+
+      {initial && (
+        <div className="field">
+          <label>Évolution du prix</label>
+          <LineChart points={history} height={120} />
         </div>
       )}
 

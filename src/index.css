@@ -1044,6 +1044,80 @@ input[readonly] {
   color: var(--paper);
 }
 
+/* Positions détaillées (Bourse & Crypto) */
+.pos-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pos-card {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: inherit;
+  color: var(--paper);
+}
+.pos-card:hover {
+  border-color: var(--coll-accent);
+}
+.pos-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pos-top.sub {
+  font-size: 12.5px;
+}
+.pos-nm {
+  font-size: 14px;
+  font-weight: 500;
+}
+.pos-sym {
+  color: var(--paper-faint);
+  font-weight: 400;
+}
+.pos-value {
+  font-size: 14px;
+}
+.pos-meta {
+  font-size: 11.5px;
+  color: var(--paper-faint);
+}
+.target-row {
+  margin-top: 2px;
+}
+.target-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  margin-bottom: 4px;
+}
+.target-head .pos {
+  color: var(--gain);
+}
+.target-bar {
+  height: 6px;
+  background: var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.target-fill {
+  height: 100%;
+  background: var(--coll-accent);
+  border-radius: 4px;
+}
+.target-fill.reached {
+  background: var(--gain);
+}
+
 /* Recherche crypto (CoinGecko) */
 .coin-results {
   margin-top: 8px;

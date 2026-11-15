@@ -48,6 +48,8 @@ export default function AccountForm({ initial, onDone, onDelete }: Props) {
         exVal && exVal === initial?.exchange ? initial?.exchangeAssets : undefined,
       exchangeUpdated:
         exVal && exVal === initial?.exchange ? initial?.exchangeUpdated : undefined,
+      assetNotes:
+        exVal && exVal === initial?.exchange ? initial?.assetNotes : undefined,
       createdAt: initial?.createdAt ?? Date.now(),
     };
     await db.accounts.put(account);
