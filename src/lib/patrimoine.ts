@@ -1,12 +1,17 @@
 import type { Account, Position } from "../db/db";
 
+/* Couleurs des catégories : mêmes teintes sur le camembert et la courbe (la
+   couleur suit la catégorie). Jeu vérifié par calcul sur le fond sombre de
+   l'app, dans cet ordre : écart suffisant entre voisines, y compris en vision
+   daltonienne, et contraste ≥ 3:1. Ne pas réordonner sans revalider. */
 export const ACCOUNT_TYPES = [
-  { value: "courant", label: "Compte courant", color: "#8fa3b8" },
-  { value: "epargne", label: "Épargne", color: "#5fa888" },
-  { value: "livretA", label: "Livret A", color: "#cda451" },
-  { value: "courtage", label: "Compte titres / courtage", color: "#c66a4d" },
-  { value: "crypto", label: "Wallet crypto", color: "#8b6fb0" },
+  { value: "courant", label: "Compte courant", color: "#d95926" },
+  { value: "epargne", label: "Épargne", color: "#199e70" },
+  { value: "livretA", label: "Livret A", color: "#c98500" },
+  { value: "courtage", label: "Compte titres / courtage", color: "#9085e9" },
+  { value: "crypto", label: "Wallet crypto", color: "#d55181" },
 ];
+export const COLLECTION_COLOR = "#3987e5";
 
 export function typeLabel(v: string): string {
   return ACCOUNT_TYPES.find((t) => t.value === v)?.label ?? v;

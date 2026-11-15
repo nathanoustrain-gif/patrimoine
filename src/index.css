@@ -681,6 +681,140 @@ input[readonly] {
   font-size: 13px;
 }
 
+/* Courbes (LineChart) : axes discrets, données seules en couleur */
+.lc {
+  width: 100%;
+}
+.lc-plot {
+  position: relative;
+  width: 100%;
+}
+.lc-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.lc-cross {
+  stroke: var(--paper-faint);
+  stroke-width: 1;
+}
+.lc-tick {
+  fill: var(--paper-dim);
+  font-size: 10.5px;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.lc-dot {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.lc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--paper-dim);
+}
+.lc-leg,
+.lc-tip-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lc-key {
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  flex-shrink: 0;
+}
+.lc-tip {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+  font-size: 12px;
+  color: var(--paper);
+  white-space: nowrap;
+  box-shadow: var(--shadow);
+}
+.lc-tip-date {
+  color: var(--paper-dim);
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+.lc-tip-row {
+  display: flex;
+}
+.lc-tip-row strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.lc-tip-lb {
+  color: var(--paper-dim);
+}
+.lc-table-btn {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--paper-dim);
+}
+.lc-table-wrap {
+  margin-top: 8px;
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.lc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.lc-table th,
+.lc-table td {
+  padding: 6px 9px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.lc-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-2);
+  color: var(--paper-dim);
+  font-weight: 500;
+}
+.lc-table th:first-child,
+.lc-table td:first-child {
+  text-align: left;
+}
+.lc-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Filtres de la courbe patrimoine */
+.chart-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.chip .chip-key {
+  display: inline-block;
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.chip:not(.active) .chip-key {
+  opacity: 0.45;
+}
+
 /* Filtres cumulables (puces) */
 .muted {
   color: var(--paper-dim);

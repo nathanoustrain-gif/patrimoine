@@ -1,15 +1,18 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../../db/db";
 import { fmtEUR } from "../../lib/format";
 import {
   ACCOUNT_TYPES,
+  COLLECTION_COLOR,
   accountValue,
   accountsTotal,
   sharedTotal,
 } from "../../lib/patrimoine";
 import { computeTotals } from "../../lib/collection";
+import { recordWealthToday } from "../../lib/wealthhistory";
 import Donut from "../charts/Donut";
+import WealthChart from "./WealthChart";
 
 export default function OverviewTab() {
   const accounts = useLiveQuery(() => db.accounts.toArray(), []);
@@ -46,9 +49,14 @@ export default function OverviewTab() {
     }));
     return [
       ...byType,
-      { label: "Collection", value: collectionValue, color: "#7ea2d6" },
+      { label: "Collection", value: collectionValue, color: COLLECTION_COLOR },
     ];
   }, [accounts, positions, collectionValue]);
+
+  // Point du jour de l'historique du patrimoine (mis à jour si les valeurs changent).
+  useEffect(() => {
+    if (accounts && positions && cards && sealed) recordWealthToday();
+  }, [accounts, positions, cards, sealed]);
 
   if (!ready) return null;
 
@@ -82,6 +90,8 @@ export default function OverviewTab() {
         <h2 className="section">Répartition</h2>
         <Donut data={donutData} />
       </div>
+
+      <WealthChart />
 
       {shared > 0 && (
         <div className="card">

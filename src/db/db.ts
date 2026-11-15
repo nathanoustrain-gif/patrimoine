@@ -120,6 +120,17 @@ export interface AssetNote {
   targetPrice?: number;
 }
 
+/** Point d'historique du patrimoine (un par jour). */
+export interface WealthPoint {
+  id: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD
+  /** patrimoine total (comptes non partagés + collection) */
+  total: number;
+  /** détail par catégorie : types de compte + "collection" */
+  parts: Record<string, number>;
+  updatedAt: number;
+}
+
 /** Point d'historique de prix unitaire d'une position (un par jour). */
 export interface PositionHistory {
   id: string; // key + ":" + YYYY-MM-DD
@@ -156,6 +167,7 @@ export const db = new Dexie("PatrimoineDB") as Dexie & {
   positions: EntityTable<Position, "id">;
   priceHistory: EntityTable<PriceHistory, "id">;
   positionHistory: EntityTable<PositionHistory, "id">;
+  wealthHistory: EntityTable<WealthPoint, "id">;
 };
 
 db.version(1).stores({
@@ -176,6 +188,10 @@ db.version(3).stores({
 
 db.version(4).stores({
   positionHistory: "id, key, date",
+});
+
+db.version(5).stores({
+  wealthHistory: "id, date",
 });
 
 /** Identifiant court unique */

@@ -47,10 +47,15 @@ export default function CardsTab() {
     localStorage.setItem("cardsFilters", JSON.stringify(f));
   }
   function toggleFilter(group: keyof Filters, value: string) {
-    const cur = filters[group];
-    saveFilters({
-      ...filters,
-      [group]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value],
+    // À partir de l'état le plus récent (clics rapprochés sûrs).
+    setFilters((prev) => {
+      const cur = prev[group];
+      const next = {
+        ...prev,
+        [group]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value],
+      };
+      localStorage.setItem("cardsFilters", JSON.stringify(next));
+      return next;
     });
   }
 

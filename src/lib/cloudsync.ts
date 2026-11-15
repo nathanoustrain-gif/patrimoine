@@ -17,6 +17,7 @@ const STORES = [
   "accounts",
   "positions",
   "settings",
+  "wealthHistory", // un point par jour : léger, et la courbe suit sur tous les appareils
 ] as const;
 
 function keyField(store: string): string {
