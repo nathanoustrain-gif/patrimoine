@@ -9,8 +9,12 @@ import { pendingAlerts, ackAlerts, checkAlerts } from "../../lib/alerts";
 import { sortItems, SortSelect, type SortKey } from "../SortSelect";
 import Sheet from "../Sheet";
 import CardSearch from "./CardSearch";
-import CardAddForm from "./CardAddForm";
+import CardAddForm, { CONDITIONS, LANGUAGES } from "./CardAddForm";
+import { CARD_TAGS, cardTags } from "../../lib/cardtags";
 import { IconCards, IconPlus } from "../Icons";
+
+type Filters = { cond: string[]; lang: string[]; tags: string[] };
+const NO_FILTERS: Filters = { cond: [], lang: [], tags: [] };
 
 export default function CardsTab() {
   const cards = useLiveQuery(() => db.cards.orderBy("name").toArray(), []);
@@ -26,6 +30,28 @@ export default function CardsTab() {
   function changeSort(s: SortKey) {
     setSort(s);
     localStorage.setItem("cardsSort", s);
+  }
+
+  // Filtres cumulables (mémorisés) : état, langue, type de carte.
+  const [filters, setFilters] = useState<Filters>(() => {
+    try {
+      return { ...NO_FILTERS, ...JSON.parse(localStorage.getItem("cardsFilters") || "{}") };
+    } catch {
+      return NO_FILTERS;
+    }
+  });
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  function saveFilters(f: Filters) {
+    setFilters(f);
+    localStorage.setItem("cardsFilters", JSON.stringify(f));
+  }
+  function toggleFilter(group: keyof Filters, value: string) {
+    const cur = filters[group];
+    saveFilters({
+      ...filters,
+      [group]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value],
+    });
   }
 
   const [healed, setHealed] = useState(false);
@@ -55,6 +81,10 @@ export default function CardsTab() {
     }
     if (d.name && d.name !== c.name) u.name = d.name;
     if (d.setName && d.setName !== c.setName) u.setName = d.setName;
+    // Rareté / suffixe (pour les filtres ex, AR, Alt, Promo) ; "" = vérifiée.
+    if (c.rarity === undefined || (d.rarity && d.rarity !== c.rarity))
+      u.rarity = d.rarity ?? "";
+    if (d.suffix && d.suffix !== c.suffix) u.suffix = d.suffix;
     if (!c.image) {
       if (d.image) {
         u.image = d.image;
@@ -101,7 +131,6 @@ export default function CardsTab() {
         c.name &&
         (c.marketPrice == null || !c.image),
     );
-    if (todo.length === 0) return;
     (async () => {
       let n = 0;
       for (const c of todo) {
@@ -117,15 +146,52 @@ export default function CardsTab() {
         // Ré-enregistre le point du jour avec les prix réparés, puis alertes.
         recordAllToday().then(() => checkAlerts());
       }
+
+      // Rareté manquante (cartes ajoutées avant les filtres) : récupérée une
+      // fois en arrière-plan. Une erreur réseau laisse la carte pour plus tard.
+      const fresh = await db.cards.toArray();
+      for (const c of fresh) {
+        if (!c.apiId || c.rarity !== undefined) continue;
+        try {
+          const d = await fetchCardDetail(c.apiId, c.apiLang || "fr");
+          await db.cards.update(c.id, {
+            rarity: d?.rarity ?? "",
+            ...(d?.suffix ? { suffix: d.suffix } : {}),
+          });
+        } catch {
+          /* réessaiera à la prochaine ouverture */
+        }
+      }
     })();
   }, [cards, healed]);
 
   if (!cards) return null;
 
   const alerts = pendingAlerts(cards);
-  const sorted = sortItems(cards, sort, cardPrice, "setName");
-  const totalValue = cards.reduce((s, c) => s + c.quantity * cardPrice(c), 0);
-  const totalCost = cards.reduce(
+
+  // Options de filtre réellement présentes dans la collection.
+  const condOptions = CONDITIONS.filter((k) => cards.some((c) => c.condition === k));
+  const langOptions = LANGUAGES.filter((k) => cards.some((c) => c.language === k));
+  // On ignore un filtre mémorisé dont l'option n'existe plus.
+  const fCond = filters.cond.filter((k) => condOptions.includes(k));
+  const fLang = filters.lang.filter((k) => langOptions.includes(k));
+  const fTags = filters.tags;
+  const activeCount = fCond.length + fLang.length + fTags.length;
+
+  // État / langue : l'une des valeurs cochées. Type : toutes les étiquettes cochées.
+  const filtered = cards.filter((c) => {
+    if (fCond.length && !fCond.includes(c.condition)) return false;
+    if (fLang.length && !fLang.includes(c.language)) return false;
+    if (fTags.length) {
+      const t = cardTags(c);
+      if (!fTags.every((k) => t.includes(k))) return false;
+    }
+    return true;
+  });
+
+  const sorted = sortItems(filtered, sort, cardPrice, "setName");
+  const totalValue = filtered.reduce((s, c) => s + c.quantity * cardPrice(c), 0);
+  const totalCost = filtered.reduce(
     (s, c) => s + c.quantity * (c.purchasePrice || 0),
     0,
   );
@@ -241,9 +307,59 @@ export default function CardsTab() {
             </button>
           </div>
 
-          <div className="sort-row">
+          <div className="sort-row" style={{ justifyContent: "space-between" }}>
+            <button
+              className={"btn small" + (activeCount > 0 ? " filter-on" : "")}
+              onClick={() => setFiltersOpen(!filtersOpen)}
+              aria-expanded={filtersOpen}
+            >
+              Filtres{activeCount > 0 ? ` (${activeCount})` : ""} {filtersOpen ? "▴" : "▾"}
+            </button>
             <SortSelect value={sort} onChange={changeSort} extensionLabel="Extension" />
           </div>
+
+          {filtersOpen && (
+            <div className="filter-panel">
+              <FilterGroup
+                label="État"
+                options={condOptions.map((k) => ({ key: k, label: k }))}
+                selected={fCond}
+                onToggle={(k) => toggleFilter("cond", k)}
+              />
+              <FilterGroup
+                label="Type"
+                options={CARD_TAGS.map((t) => ({ key: t.key, label: t.label }))}
+                selected={fTags}
+                onToggle={(k) => toggleFilter("tags", k)}
+              />
+              {langOptions.length > 1 && (
+                <FilterGroup
+                  label="Langue"
+                  options={langOptions.map((k) => ({ key: k, label: k }))}
+                  selected={fLang}
+                  onToggle={(k) => toggleFilter("lang", k)}
+                />
+              )}
+            </div>
+          )}
+
+          {activeCount > 0 && (
+            <div className="filter-count">
+              <span>
+                {filtered.length} carte{filtered.length > 1 ? "s" : ""} sur{" "}
+                {cards.length} · totaux ci-dessus filtrés
+              </span>
+              <button className="link-btn" onClick={() => saveFilters(NO_FILTERS)}>
+                Effacer les filtres
+              </button>
+            </div>
+          )}
+
+          {filtered.length === 0 && (
+            <p className="muted" style={{ fontSize: 13, textAlign: "center", padding: "18px 0" }}>
+              Aucune carte ne correspond à ces filtres.
+            </p>
+          )}
 
           <div className="showcase-grid">
             {sorted.map((c) => (
@@ -311,6 +427,39 @@ export default function CardsTab() {
       </Sheet>
 
       {msg && <div className="toast">{msg}</div>}
+    </div>
+  );
+}
+
+/* ---- Groupe de filtres : puces cumulables ---- */
+function FilterGroup({
+  label,
+  options,
+  selected,
+  onToggle,
+}: {
+  label: string;
+  options: { key: string; label: string }[];
+  selected: string[];
+  onToggle: (key: string) => void;
+}) {
+  if (options.length === 0) return null;
+  return (
+    <div className="filter-group">
+      <span className="filter-label">{label}</span>
+      <div className="chips">
+        {options.map((o) => (
+          <button
+            key={o.key}
+            type="button"
+            className={"chip" + (selected.includes(o.key) ? " active" : "")}
+            aria-pressed={selected.includes(o.key)}
+            onClick={() => onToggle(o.key)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -31,6 +31,9 @@ export interface ApiCard {
   priceSource?: "cardmarket" | "tcgplayer";
   /** langue d'où vient le prix (peut différer de la langue demandée) */
   priceLang?: string;
+  /** rareté ("Illustration rare", "Promo"…) et suffixe ("ex", "V"…) */
+  rarity?: string;
+  suffix?: string;
 }
 
 /** Langues de repli pour le prix (Cardmarket EUR couvert surtout en en/fr/de). */
@@ -112,6 +115,8 @@ function mapCard(c: any, lang: string): ApiCard {
     marketPrice: typeof price === "number" ? price : undefined,
     marketPriceDate: date,
     priceSource: source,
+    rarity: typeof c.rarity === "string" ? c.rarity : undefined,
+    suffix: typeof c.suffix === "string" ? c.suffix : undefined,
   };
 }
 
@@ -268,6 +273,8 @@ export interface RelinkResult {
   imageLarge?: string;
   setName?: string;
   number?: string;
+  rarity?: string;
+  suffix?: string;
 }
 
 /**
@@ -350,6 +357,8 @@ export async function relinkCard(card: {
     imageLarge: card.imageLarge || src.imageLarge || chosen.imageLarge,
     setName: src.setName || card.setName,
     number: card.number || chosen.number,
+    rarity: src.rarity ?? chosen.rarity,
+    suffix: src.suffix ?? chosen.suffix,
   };
 }
 

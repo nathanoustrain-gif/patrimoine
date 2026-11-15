@@ -5,6 +5,7 @@ import { fmtEUR, fmtDate } from "../../lib/format";
 import { conditionFactor } from "../../lib/collection";
 import { getCardHistory, recordCardToday } from "../../lib/pricehistory";
 import { checkAlerts } from "../../lib/alerts";
+import { CARD_TAGS, autoTags, cardTags, sameTags } from "../../lib/cardtags";
 import LineChart, { type Point } from "../charts/LineChart";
 
 export const CONDITIONS = ["MT", "NM", "EX", "GD", "LP", "PL", "PO"];
@@ -83,6 +84,24 @@ export default function CardAddForm({
         ? String(initial.marketPrice)
         : "",
   );
+
+  // Type de carte (ex, AR, Alt, Promo) : déduit de TCGdex, modifiable à la main.
+  const rarity = initial?.rarity ?? apiCard?.rarity;
+  const suffix = initial?.suffix ?? apiCard?.suffix;
+  const [tags, setTags] = useState<string[]>(() =>
+    initial
+      ? cardTags(initial)
+      : autoTags({
+          name: base?.name ?? "",
+          rarity,
+          suffix,
+          setName: base?.setName,
+          apiId,
+        }),
+  );
+  function toggleTag(k: string) {
+    setTags((t) => (t.includes(k) ? t.filter((x) => x !== k) : [...t, k]));
+  }
 
   // Seuils d'alerte de prix (optionnels).
   const [alertAbove, setAlertAbove] = useState(
@@ -167,6 +186,22 @@ export default function CardAddForm({
       marketPriceDate: isApi ? apiPriceDate : mp != null ? now : undefined,
       priceLang: isApi ? priceLang : undefined,
       manualPrice: isApi ? mp : undefined,
+      // Type de carte : on ne stocke les étiquettes que si elles diffèrent de
+      // la déduction automatique (sinon elles suivent les données TCGdex).
+      rarity,
+      suffix,
+      tags: sameTags(
+        tags,
+        autoTags({
+          name: name.trim(),
+          rarity,
+          suffix,
+          setName: extName.trim() || undefined,
+          apiId: apiId || undefined,
+        }),
+      )
+        ? undefined
+        : tags,
       // Alertes
       alertAbove: above,
       alertBelow: below,
@@ -262,6 +297,25 @@ export default function CardAddForm({
             onChange={(e) => setQuantity(e.target.value)}
             required
           />
+        </div>
+      </div>
+
+      <div className="field">
+        <label>
+          Type de carte{rarity ? <> · rareté : {rarity}</> : null}
+        </label>
+        <div className="chips">
+          {CARD_TAGS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              className={"chip" + (tags.includes(t.key) ? " active" : "")}
+              aria-pressed={tags.includes(t.key)}
+              onClick={() => toggleTag(t.key)}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
       </div>
 

@@ -34,6 +34,12 @@ export interface Card {
   /** seuils d'alerte sur le prix effectif (€) */
   alertAbove?: number;
   alertBelow?: number;
+  /** rareté TCGdex ("Illustration rare", "Promo"… ; "" = vérifiée, inconnue) */
+  rarity?: string;
+  /** suffixe TCGdex ("ex", "V"…) */
+  suffix?: string;
+  /** étiquettes choisies à la main (ex, ar, alt, promo) ; sinon déduites */
+  tags?: string[];
   /** état d'alerte courant : côté déclenché + acquittement (vu) */
   alertHit?: "above" | "below";
   alertSeen?: boolean;

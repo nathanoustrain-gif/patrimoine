@@ -681,6 +681,78 @@ input[readonly] {
   font-size: 13px;
 }
 
+/* Filtres cumulables (puces) */
+.muted {
+  color: var(--paper-dim);
+}
+.btn.filter-on {
+  border-color: var(--coll-accent);
+  color: var(--coll-accent);
+}
+.filter-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 11px 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.filter-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.filter-label {
+  flex-shrink: 0;
+  width: 52px;
+  padding-top: 6px;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--paper-faint);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--paper-dim);
+  font-family: inherit;
+  font-size: 12.5px;
+  padding: 5px 11px;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.chip.active {
+  color: var(--paper);
+  border-color: var(--coll-accent);
+  background: var(--coll-accent-soft);
+}
+.filter-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--paper-dim);
+  margin-bottom: 12px;
+}
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--coll-accent);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 .lang-toggle {
   display: flex;
   gap: 6px;
