@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
 import { fbStore } from "./firebase";
 import { db } from "../db/db";
@@ -20,6 +21,11 @@ const STORES = [
   "wealthHistory", // un point par jour : léger, et la courbe suit sur tous les appareils
 ] as const;
 
+type StoreName = (typeof STORES)[number];
+
+/** Sous-ensemble synchronisé par la version « collection seule » (partageable). */
+export const COLLECTION_STORES: readonly StoreName[] = ["cards", "sealed", "snapshots"];
+
 function keyField(store: string): string {
   return store === "settings" ? "key" : "id";
 }
@@ -39,6 +45,55 @@ let applyingRemote = false;
 let unsubs: Array<() => void> = [];
 let poller: ReturnType<typeof setInterval> | null = null;
 let activeUid: string | null = null;
+let activeStores: readonly StoreName[] = STORES;
+
+/* ---- Garde-fou : un appareil = un compte ----
+   Sans lui, se connecter avec un autre compte Google sur un appareil déjà
+   utilisé fusionnerait les données du premier compte dans le cloud du second. */
+const OWNER_KEY = "syncOwner";
+let blocked = false;
+const blockedListeners = new Set<() => void>();
+
+function setBlocked(v: boolean) {
+  if (blocked === v) return;
+  blocked = v;
+  blockedListeners.forEach((l) => l());
+}
+
+/** true si la synchro est refusée car l'appareil appartient à un autre compte. */
+export function useSyncBlocked(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      blockedListeners.add(cb);
+      return () => blockedListeners.delete(cb);
+    },
+    () => blocked,
+  );
+}
+
+/** L'appareil est-il libre pour ce compte ? (vide, sans compte, ou déjà le sien) */
+async function claimDevice(uid: string): Promise<boolean> {
+  let owner = localStorage.getItem(OWNER_KEY);
+  if (!owner) {
+    // Appareils synchronisés avant ce garde-fou : compte déduit des métadonnées.
+    const known = new Set<string>();
+    for (let i = 0; i < localStorage.length; i++) {
+      const m = /^sync:(.+):[^:]+$/.exec(localStorage.key(i) ?? "");
+      if (m) known.add(m[1]);
+    }
+    if (known.size > 0 && !known.has(uid)) owner = [...known][0];
+  }
+  if (owner && owner !== uid) {
+    for (const store of STORES) {
+      if (store === "settings") continue;
+      if ((await db.table(store).count()) > 0) return false;
+    }
+    // Il reste les réglages (jetons compris) : ne pas les transmettre non plus.
+    await db.settings.clear();
+  }
+  localStorage.setItem(OWNER_KEY, uid);
+  return true;
+}
 
 function metaKey(uid: string, store: string) {
   return `sync:${uid}:${store}`;
@@ -178,7 +233,7 @@ function subscribe(uid: string, store: string) {
 
 async function checkLocalChanges(uid: string) {
   if (applyingRemote) return;
-  for (const store of STORES) {
+  for (const store of activeStores) {
     const items = await localItems(store);
     const h = hashItems(items);
     const meta = getMeta(uid, store);
@@ -193,11 +248,21 @@ async function checkLocalChanges(uid: string) {
   }
 }
 
-export async function startSync(uid: string) {
+export async function startSync(
+  uid: string,
+  stores: readonly StoreName[] = STORES,
+) {
   if (activeUid === uid) return;
   stopSync();
   activeUid = uid;
-  for (const store of STORES) {
+  activeStores = stores;
+  const free = await claimDevice(uid);
+  if (activeUid !== uid) return; // déconnecté entre-temps
+  if (!free) {
+    setBlocked(true);
+    return;
+  }
+  for (const store of stores) {
     try {
       await initialSync(uid, store);
     } catch {
@@ -205,7 +270,7 @@ export async function startSync(uid: string) {
     }
   }
   if (activeUid !== uid) return; // déconnecté entre-temps
-  for (const store of STORES) subscribe(uid, store);
+  for (const store of stores) subscribe(uid, store);
   poller = setInterval(() => checkLocalChanges(uid), 4000);
 }
 
@@ -215,4 +280,5 @@ export function stopSync() {
   if (poller) clearInterval(poller);
   poller = null;
   activeUid = null;
+  setBlocked(false);
 }

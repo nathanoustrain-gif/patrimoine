@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Ma Collection",
+  "short_name": "Collection",
+  "description": "Suivi de collection de cartes Pokémon et de produits scellés",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#10141b",
+  "background_color": "#10141b",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

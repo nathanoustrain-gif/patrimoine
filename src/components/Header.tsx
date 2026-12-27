@@ -6,13 +6,13 @@ const LABELS: Record<string, string> = {
   parametres: "Réglages",
 };
 
-export default function Header() {
+export default function Header({ brand = "Patrimoine" }: { brand?: string }) {
   const { pathname } = useLocation();
   const section = pathname.split("/")[1] || "collection";
   return (
     <header className="app-header">
       <div className="brand">
-        <span className="mark">Patrimoine</span>
+        <span className="mark">{brand}</span>
         <span className="dot" />
       </div>
       <span className="ctx">{LABELS[section] ?? ""}</span>

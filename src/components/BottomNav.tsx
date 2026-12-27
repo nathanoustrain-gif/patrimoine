@@ -1,7 +1,12 @@
 import { NavLink } from "react-router-dom";
 import { IconCollection, IconWealth, IconSettings } from "./Icons";
 
-export default function BottomNav() {
+export default function BottomNav({
+  collectionOnly = false,
+}: {
+  /** version partageable : pas d'onglet Patrimoine */
+  collectionOnly?: boolean;
+}) {
   return (
     <nav className="bottom-nav">
       <NavLink
@@ -11,13 +16,15 @@ export default function BottomNav() {
         <IconCollection />
         <span>Collection</span>
       </NavLink>
-      <NavLink
-        to="/patrimoine"
-        className={({ isActive }) => (isActive ? "active" : "")}
-      >
-        <IconWealth />
-        <span>Patrimoine</span>
-      </NavLink>
+      {!collectionOnly && (
+        <NavLink
+          to="/patrimoine"
+          className={({ isActive }) => (isActive ? "active" : "")}
+        >
+          <IconWealth />
+          <span>Patrimoine</span>
+        </NavLink>
+      )}
       <NavLink
         to="/parametres"
         className={({ isActive }) => (isActive ? "active" : "")}
