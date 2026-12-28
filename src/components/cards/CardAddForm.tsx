@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { db, uid, type Card } from "../../db/db";
 import { fetchCardDetail, type ApiCard } from "../../lib/tcgcards";
 import { fmtEUR, fmtDate } from "../../lib/format";
-import { conditionFactor } from "../../lib/collection";
+import { conditionFactor, priceForCondition } from "../../lib/collection";
 import { getCardHistory, recordCardToday } from "../../lib/pricehistory";
 import { checkAlerts } from "../../lib/alerts";
 import { CARD_TAGS, autoTags, cardTags, sameTags } from "../../lib/cardtags";
@@ -149,7 +149,7 @@ export default function CardAddForm({
   }, [language]);
 
   const adjustedPrice =
-    apiPrice != null ? apiPrice * conditionFactor(condition) : undefined;
+    apiPrice != null ? priceForCondition(apiPrice, condition) : undefined;
 
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
@@ -356,7 +356,8 @@ export default function CardAddForm({
             condition !== "MT" && (
               <span style={{ color: "var(--paper-faint)" }}>
                 {" "}
-                (état {condition} · base {fmtEUR(apiPrice)})
+                (état {condition} : {Math.round(conditionFactor(condition) * 100)} % de{" "}
+                {fmtEUR(apiPrice)})
               </span>
             )}
           {apiPriceDate ? " · maj " + fmtDate(apiPriceDate) : ""}

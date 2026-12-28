@@ -11,9 +11,13 @@ import Sheet from "../Sheet";
 import CardSearch from "./CardSearch";
 import CardAddForm, { CONDITIONS, LANGUAGES } from "./CardAddForm";
 import { CARD_TAGS, cardTags } from "../../lib/cardtags";
+import { classic30Id } from "../../lib/cardimages";
+import CardThumb from "../CardThumb";
 import { IconCards, IconPlus } from "../Icons";
 
 type Filters = { cond: string[]; lang: string[]; tags: string[] };
+/** À changer quand le calcul des cotes change : déclenche un recalcul complet. */
+const PRICING_METHOD = "2026-12";
 const NO_FILTERS: Filters = { cond: [], lang: [], tags: [] };
 
 export default function CardsTab() {
@@ -66,17 +70,8 @@ export default function CardsTab() {
     setTimeout(() => setMsg(null), 2600);
   }
 
-  // Image scrydex reconstruite (série 30 ans, non imagée dans TCGdex).
-  function scrydex30thImage(c: Card): { image?: string; imageLarge?: string } {
-    const m = /^(30th-c|30th)-/.exec(c.apiId || "");
-    if (!m || !c.number) return {};
-    const prefix = m[1] === "30th-c" ? "me55c" : "me55";
-    const base = `https://images.scrydex.com/pokemon/${prefix}-${c.number}`;
-    return { image: base + "/small", imageLarge: base + "/large" };
-  }
-
   // Met à jour une carte depuis TCGdex : prix, nom/extension localisés (français),
-  // et image si manquante (TCGdex, sinon scrydex).
+  // et image si manquante ou d'une ancienne source.
   function buildUpdate(c: Card, d: ApiCard): Partial<Card> {
     const u: Partial<Card> = { updatedAt: Date.now() };
     if (d.marketPrice != null) {
@@ -90,17 +85,13 @@ export default function CardsTab() {
     if (c.rarity === undefined || (d.rarity && d.rarity !== c.rarity))
       u.rarity = d.rarity ?? "";
     if (d.suffix && d.suffix !== c.suffix) u.suffix = d.suffix;
-    if (!c.image) {
-      if (d.image) {
-        u.image = d.image;
-        u.imageLarge = d.imageLarge;
-      } else {
-        const sx = scrydex30thImage(c);
-        if (sx.image) {
-          u.image = sx.image;
-          u.imageLarge = sx.imageLarge;
-        }
-      }
+    // Image manquante, morte ou venant d'une ancienne source : celle du service.
+    if (d.image && d.image !== c.image) {
+      u.image = d.image;
+      u.imageLarge = d.imageLarge;
+    } else if (!d.image && /\/me55c-0\d\d\//.test(c.image ?? "")) {
+      u.image = undefined; // faux numéro : scrydex renvoyait un dos de carte
+      u.imageLarge = undefined;
     }
     return u;
   }
@@ -108,10 +99,11 @@ export default function CardsTab() {
   // Répare une carte : complète via son id (prix/nom/image), ou la relie à
   // TCGdex. Renvoie "fixed" | "relinked" | "none".
   async function repairCard(c: Card): Promise<"fixed" | "relinked" | "none"> {
-    if (c.apiId) {
-      const d = await fetchCardDetail(c.apiId, c.apiLang || "fr");
+    const apiId = classic30Id(c.apiId, c.number) ?? c.apiId;
+    if (apiId) {
+      const d = await fetchCardDetail(apiId, c.apiLang || "fr");
       if (d) {
-        await db.cards.update(c.id, buildUpdate(c, d));
+        await db.cards.update(c.id, { ...buildUpdate(c, d), apiId });
         return "fixed";
       }
     }
@@ -130,24 +122,33 @@ export default function CardsTab() {
     // Point d'historique du jour avec les prix actuels (un par carte/jour),
     // puis vérification des seuils d'alerte.
     recordAllToday().then(() => checkAlerts());
+    // Une fois par appareil : tout recalculer après un changement de méthode.
+    const recalc = localStorage.getItem("pricingMethod") !== PRICING_METHOD;
     const todo = cards.filter(
       (c) =>
-        c.manualPrice == null &&
         c.name &&
-        (c.marketPrice == null || !c.image),
+        (c.apiId || c.manualPrice == null) &&
+        (recalc || !c.image || (c.marketPrice == null && c.manualPrice == null)),
     );
     (async () => {
+      if (recalc && todo.length > 0) setRefreshing(true);
       let n = 0;
+      let failed = 0;
       for (const c of todo) {
         try {
           const r = await repairCard(c);
           if (r !== "none") n++;
         } catch {
-          /* on continue */
+          failed++; // réseau : on continue, nouvel essai à la prochaine ouverture
         }
       }
+      if (recalc) {
+        if (failed === 0) localStorage.setItem("pricingMethod", PRICING_METHOD);
+        setRefreshing(false);
+      }
       if (n > 0) {
-        flash(`${n} carte(s) réparée(s)`);
+        flash(recalc ? `Prix recalculés : ${n} carte(s)` : `${n} carte(s) réparée(s)`);
+        await upsertTodaySnapshot();
         // Ré-enregistre le point du jour avec les prix réparés, puis alertes.
         recordAllToday().then(() => checkAlerts());
       }
@@ -374,11 +375,7 @@ export default function CardsTab() {
                 onClick={() => setEditing(c)}
               >
                 <div className="thumb">
-                  {c.image ? (
-                    <img src={c.image} alt={c.name} loading="lazy" />
-                  ) : (
-                    <IconCards size={34} />
-                  )}
+                  <CardThumb src={c.image} alt={c.name} fallback={<IconCards size={34} />} />
                   {c.quantity > 1 && <span className="qty">×{c.quantity}</span>}
                 </div>
                 <div className="info">
@@ -388,7 +385,7 @@ export default function CardsTab() {
                     {c.number ? " · " + c.number : ""}
                     <span className="lang">{c.language}</span>
                   </div>
-                  <div className="pr mono">{fmtEUR(cardPrice(c))}</div>
+                  <div className="pr mono">{cardPrice(c) > 0 ? fmtEUR(cardPrice(c)) : "prix ?"}</div>
                 </div>
               </button>
             ))}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import Header from "../components/Header";
 import Sheet from "../components/Sheet";
+import CardThumb from "../components/CardThumb";
 import { IconBox, IconCards } from "../components/Icons";
 import { fmtDate, fmtEUR } from "../lib/format";
 import {
@@ -128,13 +129,11 @@ export default function SharedPage() {
                 onClick={() => setZoom(i)}
               >
                 <div className="thumb">
-                  {i.image ? (
-                    <img src={i.image} alt={i.name} loading="lazy" />
-                  ) : showSealed ? (
-                    <IconBox size={36} />
-                  ) : (
-                    <IconCards size={34} />
-                  )}
+                  <CardThumb
+                    src={i.image}
+                    alt={i.name}
+                    fallback={showSealed ? <IconBox size={36} /> : <IconCards size={34} />}
+                  />
                   {i.quantity > 1 && <span className="qty">×{i.quantity}</span>}
                   {"type" in i && i.type && <span className="type-badge">{i.type}</span>}
                 </div>

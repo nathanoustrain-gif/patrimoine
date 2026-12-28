@@ -1,19 +1,35 @@
 import { db, type Card, type Sealed, type Snapshot } from "../db/db";
 
-/** Coefficient de valeur selon l'état (NM = référence Cardmarket). Estimation. */
+/**
+ * Part de la valeur Near Mint conservée selon l'état (échelle Cardmarket).
+ * Moyenne de quatre barèmes publics (PokeScope, Rare Candy, Eyevo TCG,
+ * Scan Pokémon ; relevés le 2026-12-28), exprimés en échelle américaine :
+ *   Lightly Played ≈ 71 %, Moderately ≈ 46 %, Heavily ≈ 28 %, Damaged ≈ 15 %.
+ * Équivalences : EX = Lightly ; GD et LP européens encadrent Moderately ;
+ * PL = Heavily ; PO = Damaged. Une carte précise peut s'en écarter.
+ */
 export const CONDITION_FACTOR: Record<string, number> = {
   MT: 1,
   NM: 1,
-  EX: 0.85,
-  GD: 0.7,
-  LP: 0.55,
-  PL: 0.4,
-  PO: 0.25,
+  EX: 0.7,
+  GD: 0.5,
+  LP: 0.38,
+  PL: 0.27,
+  PO: 0.15,
 };
 
 export function conditionFactor(cond?: string): number {
   if (!cond) return 1;
   return CONDITION_FACTOR[cond] ?? 1;
+}
+
+/** Prix plancher : une carte ne se vend pas moins de 2 centimes sur Cardmarket. */
+const MIN_PRICE = 0.02;
+
+/** Cote ajustée à l'état de la carte. */
+export function priceForCondition(market: number, cond?: string): number {
+  if (market <= 0) return 0;
+  return Math.max(MIN_PRICE, market * conditionFactor(cond));
 }
 
 /**
@@ -24,7 +40,7 @@ export function conditionFactor(cond?: string): number {
 export function cardPrice(c: Card): number {
   if (c.manualPrice != null) return c.manualPrice;
   if (c.marketPrice == null) return 0;
-  return c.marketPrice * conditionFactor(c.condition);
+  return priceForCondition(c.marketPrice, c.condition);
 }
 
 export function sealedPrice(s: Sealed): number {

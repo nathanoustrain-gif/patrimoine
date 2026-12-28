@@ -9,6 +9,7 @@ import {
 } from "../../lib/tcgcards";
 import { fmtEUR } from "../../lib/format";
 import CardAddForm from "./CardAddForm";
+import CardThumb from "../CardThumb";
 
 type Props = { onClose: () => void };
 
@@ -176,11 +177,11 @@ export default function CardSearch({ onClose }: Props) {
                   disabled={loadingDetail}
                 >
                   <div className="thumb">
-                    {c.image ? (
-                      <img src={c.image} alt={c.name} loading="lazy" />
-                    ) : (
-                      <span>—</span>
-                    )}
+                    <CardThumb
+                      src={c.image ?? d?.image}
+                      alt={c.name}
+                      fallback={<span>—</span>}
+                    />
                   </div>
                   <div className="meta">
                     <div className="nm">{c.name}</div>

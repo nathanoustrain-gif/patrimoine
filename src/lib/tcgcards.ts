@@ -6,6 +6,8 @@
    - Les cartes Pokémon TCG Pocket (jeu mobile, sans cote) sont exclues
    ============================================================ */
 
+import { fallbackImages } from "./cardimages";
+
 const BASE = "https://api.tcgdex.net/v2";
 // Taux USD→EUR approximatif, pour le repli TCGplayer uniquement (rare).
 const USD_EUR = 0.92;
@@ -68,6 +70,25 @@ async function tcgFetch(path: string): Promise<any> {
   );
 }
 
+/**
+ * Cote Cardmarket fiable : médiane de la tendance et des moyennes 7 et 30 jours.
+ * La tendance seule est parfois aberrante (0,02 € pour une carte à 20 €), et
+ * une vente isolée peut fausser une moyenne ; la médiane écarte l'intrus.
+ */
+function cardmarketPrice(cm: any): number | undefined {
+  const pick = (suffix: string) =>
+    ["trend", "avg7", "avg30"]
+      .map((k) => cm[k + suffix])
+      .filter((v): v is number => typeof v === "number" && v > 0)
+      .sort((a, b) => a - b);
+  let v = pick("");
+  if (v.length === 0) v = [cm.avg, cm.low].filter((n) => typeof n === "number" && n > 0).slice(0, 1);
+  if (v.length === 0) v = pick("-holo");
+  if (v.length === 0) return undefined;
+  const mid = v.length >> 1;
+  return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+}
+
 /** Prix retenu : Cardmarket EUR, sinon repli TCGplayer converti en EUR. */
 function extractPrice(pricing: any): {
   price?: number;
@@ -75,7 +96,7 @@ function extractPrice(pricing: any): {
   source?: "cardmarket" | "tcgplayer";
 } {
   const cm = pricing?.cardmarket;
-  const cmPrice = cm ? (cm.trend ?? cm.avg30 ?? cm.avg ?? cm.avg7) : undefined;
+  const cmPrice = cm ? cardmarketPrice(cm) : undefined;
   if (typeof cmPrice === "number") {
     let date: number | undefined;
     if (cm.updated) {
@@ -90,7 +111,7 @@ function extractPrice(pricing: any): {
       tp.holofoil?.marketPrice ??
       tp.normal?.marketPrice ??
       tp["reverse-holofoil"]?.marketPrice;
-    if (typeof usd === "number") {
+    if (typeof usd === "number" && usd > 0) {
       let date: number | undefined;
       if (tp.updated) {
         const t = new Date(tp.updated).getTime();
@@ -104,14 +125,15 @@ function extractPrice(pricing: any): {
 
 function mapCard(c: any, lang: string): ApiCard {
   const { price, date, source } = extractPrice(c.pricing);
+  const spare = c.image ? {} : fallbackImages(c.id);
   return {
     apiId: c.id,
     apiLang: lang,
     name: c.name,
     setName: c.set?.name,
     number: c.localId ? String(c.localId) : undefined,
-    image: imgUrl(c.image, "low"),
-    imageLarge: imgUrl(c.image, "high"),
+    image: imgUrl(c.image, "low") ?? spare.image,
+    imageLarge: imgUrl(c.image, "high") ?? spare.imageLarge,
     marketPrice: typeof price === "number" ? price : undefined,
     marketPriceDate: date,
     priceSource: source,
@@ -132,7 +154,11 @@ export async function searchCards(
   const arr: any[] = Array.isArray(data) ? data : [];
   const cards = arr
     .filter((c) => !isPocket(c.id))
-    .map((c) => ({ apiId: c.id, name: c.name, image: imgUrl(c.image, "low") }));
+    .map((c) => ({
+      apiId: c.id,
+      name: c.name,
+      image: imgUrl(c.image, "low") ?? fallbackImages(c.id).image,
+    }));
   return { total: cards.length, cards };
 }
 
@@ -158,6 +184,14 @@ export async function fetchCardDetail(
   if (!c || !c.id) return null;
 
   const mapped = mapCard(c, L);
+  // Pas d'image dans cette langue : on prend celle de la version anglaise.
+  if (!mapped.image && L !== "en") {
+    const en = await tcgFetch(`/en/cards/${id}`);
+    if (en?.image) {
+      mapped.image = imgUrl(en.image, "low");
+      mapped.imageLarge = imgUrl(en.image, "high");
+    }
+  }
   if (mapped.marketPrice != null) {
     mapped.priceLang = L;
     return mapped;
@@ -334,7 +368,10 @@ export async function relinkCard(card: {
           n.includes(term)
         );
       });
-      const ids = matchCards.map((c: any) => c.id);
+      // Le nom exact d'abord : « Pikachu » ne doit pas donner « Pikachu & Zekrom ».
+      const full = card.name.trim().toLowerCase();
+      const exact = matchCards.filter((c: any) => (c.name || "").toLowerCase() === full);
+      const ids = (exact.length ? exact : matchCards).map((c: any) => c.id);
       chosen = pickBest(await detailsFor(ids), card.setName, num, false);
     }
   }
@@ -351,10 +388,8 @@ export async function relinkCard(card: {
     marketPrice: src.marketPrice ?? chosen.marketPrice,
     marketPriceDate: src.marketPriceDate ?? chosen.marketPriceDate,
     priceLang: src.priceLang ?? chosen.priceLang,
-    // On garde l'image existante (scrydex, qui fonctionne) si elle est là ;
-    // TCGdex n'a pas d'image pour toutes les cartes.
-    image: card.image || src.image || chosen.image,
-    imageLarge: card.imageLarge || src.imageLarge || chosen.imageLarge,
+    image: src.image || chosen.image || card.image,
+    imageLarge: src.imageLarge || chosen.imageLarge || card.imageLarge,
     setName: src.setName || card.setName,
     number: card.number || chosen.number,
     rarity: src.rarity ?? chosen.rarity,
