@@ -213,6 +213,46 @@ export async function fetchCardDetail(
   return mapped;
 }
 
+/**
+ * Dernier recours quand TCGdex n'a aucune cote (promos Noir & Blanc, Regice ☆…) :
+ * cote Cardmarket de pokemontcg.io. Service instable et prix parfois vieux de
+ * plusieurs mois (la date renvoyée est la vraie). Le nom anglais doit concorder,
+ * car les deux services ne numérotent pas toutes les extensions pareil.
+ */
+export async function fetchBackupPrice(
+  apiId: string,
+): Promise<{ marketPrice: number; marketPriceDate?: number; priceLang: string } | null> {
+  const en = await tcgFetch(`/en/cards/${encodeURIComponent(apiId)}`);
+  if (!en?.name) return null;
+  const word = (n: string) => n.toLowerCase().split(/[\s-]+/)[0];
+  for (let i = 0; i < 6; i++) {
+    try {
+      const res = await fetch(
+        "https://api.pokemontcg.io/v2/cards/" + encodeURIComponent(apiId),
+        { signal: AbortSignal.timeout(9000) },
+      );
+      if (res.status === 404) return null;
+      if (res.ok) {
+        const card = (await res.json()).data;
+        const p = card?.cardmarket?.prices;
+        if (!p || word(card.name) !== word(en.name)) return null;
+        const price = cardmarketPrice({ ...p, trend: p.trendPrice, low: p.lowPrice });
+        if (price == null) return null;
+        const t = new Date(card.cardmarket.updatedAt).getTime();
+        return {
+          marketPrice: price,
+          marketPriceDate: Number.isNaN(t) ? undefined : t,
+          priceLang: "en",
+        };
+      }
+    } catch {
+      /* instable : on réessaie */
+    }
+    await delay(1000);
+  }
+  return null;
+}
+
 const LANG_MAP: Record<string, string> = {
   EN: "en",
   FR: "fr",

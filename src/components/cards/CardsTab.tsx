@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Card } from "../../db/db";
 import { fmtEUR, fmtDate } from "../../lib/format";
-import { fetchCardDetail, relinkCard, type ApiCard } from "../../lib/tcgcards";
+import { fetchBackupPrice, fetchCardDetail, relinkCard, type ApiCard } from "../../lib/tcgcards";
 import { upsertTodaySnapshot, cardPrice } from "../../lib/collection";
 import { recordAllToday, deleteCardHistory } from "../../lib/pricehistory";
 import { pendingAlerts, ackAlerts, checkAlerts } from "../../lib/alerts";
@@ -103,6 +103,7 @@ export default function CardsTab() {
     if (apiId) {
       const d = await fetchCardDetail(apiId, c.apiLang || "fr");
       if (d) {
+        if (d.marketPrice == null) Object.assign(d, await fetchBackupPrice(apiId));
         await db.cards.update(c.id, { ...buildUpdate(c, d), apiId });
         return "fixed";
       }
@@ -128,7 +129,7 @@ export default function CardsTab() {
       (c) =>
         c.name &&
         (c.apiId || c.manualPrice == null) &&
-        (recalc || !c.image || (c.marketPrice == null && c.manualPrice == null)),
+        (recalc || !c.image || (!c.marketPrice && c.manualPrice == null)),
     );
     (async () => {
       if (recalc && todo.length > 0) setRefreshing(true);
