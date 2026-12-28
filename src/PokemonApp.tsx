@@ -8,7 +8,9 @@ import BackupCard from "./components/settings/BackupCard";
 import { recategorizeSealed } from "./lib/migrations";
 import { useAuthUser } from "./lib/auth";
 import { startSync, stopSync, COLLECTION_STORES } from "./lib/cloudsync";
+import { startShare, stopShare } from "./lib/share";
 import CollectionPage from "./pages/CollectionPage";
+import SharedPage from "./pages/SharedPage";
 
 /**
  * Version partageable de l'app : uniquement la collection (cartes, scellé,
@@ -16,6 +18,16 @@ import CollectionPage from "./pages/CollectionPage";
  * Patrimoine ni les réglages bourse/crypto, et ne synchronise que la collection.
  */
 export default function PokemonApp() {
+  return (
+    <Routes>
+      {/* Lien public : simple consultation, sans connexion ni synchro */}
+      <Route path="/vue/:id" element={<SharedPage />} />
+      <Route path="*" element={<OwnCollection />} />
+    </Routes>
+  );
+}
+
+function OwnCollection() {
   const user = useAuthUser();
 
   useEffect(() => {
@@ -23,8 +35,11 @@ export default function PokemonApp() {
   }, []);
 
   useEffect(() => {
-    if (user) startSync(user.uid, COLLECTION_STORES);
-    else if (user === null) stopSync();
+    if (user) startSync(user.uid, COLLECTION_STORES).then(() => startShare(user.uid));
+    else if (user === null) {
+      stopShare();
+      stopSync();
+    }
   }, [user]);
 
   return (

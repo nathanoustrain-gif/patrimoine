@@ -248,13 +248,27 @@ async function checkLocalChanges(uid: string) {
   }
 }
 
-export async function startSync(
+/** La synchro tourne-t-elle pour ce compte (et n'est-elle pas refusée) ? */
+export function isSyncActive(uid: string): boolean {
+  return activeUid === uid && !blocked;
+}
+
+let starting: Promise<void> = Promise.resolve();
+
+/** Démarre la synchro ; la promesse se résout après l'appariement initial. */
+export function startSync(
   uid: string,
   stores: readonly StoreName[] = STORES,
-) {
-  if (activeUid === uid) return;
-  stopSync();
-  activeUid = uid;
+): Promise<void> {
+  if (activeUid !== uid) {
+    stopSync();
+    activeUid = uid;
+    starting = runSync(uid, stores);
+  }
+  return starting;
+}
+
+async function runSync(uid: string, stores: readonly StoreName[]) {
   activeStores = stores;
   const free = await claimDevice(uid);
   if (activeUid !== uid) return; // déconnecté entre-temps

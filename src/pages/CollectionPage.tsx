@@ -2,6 +2,7 @@ import { useState } from "react";
 import CardsTab from "../components/cards/CardsTab";
 import SealedTab from "../components/sealed/SealedTab";
 import DashboardTab from "../components/dashboard/DashboardTab";
+import ShareButton from "../components/share/ShareButton";
 
 type Tab = "cartes" | "scelle" | "tableau";
 
@@ -21,6 +22,7 @@ export default function CollectionPage() {
           <h1>Collection</h1>
           <div className="sub">Cartes Pokémon & produits scellés</div>
         </div>
+        <ShareButton />
       </div>
 
       <div className="segmented">
